@@ -65,15 +65,20 @@ Os testes unitários ficam em `tests/` e chamam a camada de serviço diretamente
 ```bash
 npm test            # executa os testes unitários (Vitest)
 npm run typecheck   # checa os tipos sem gerar arquivos
+npm run lint        # análise estática de qualidade (Biome)
 ```
 
-Três workflows do GitHub Actions automatizam a validação do código:
+Quatro workflows do GitHub Actions automatizam a validação do código:
 
 | Workflow | Arquivo | Quando roda | O que faz |
 |---|---|---|---|
 | Build | `build.yml` | Push em `feature/**` | Instala as dependências e checa os tipos |
 | Validação de PR | `validacao-pr.yml` | Abertura e atualização de PR para `develop` | Sobre o resultado do merge com a `develop`, instala as dependências, checa os tipos e executa os testes |
 | Tag | `tag-build.yml` | Merge de PR de `feature/*` na `develop` | Cria ou atualiza a tag `build-<branch sem feature/>` no commit de merge |
+| Release Candidate | `release-candidate.yml` | Push de tag `rc-X.Y.Z` | Verifica que a tag está em uma branch `release/**`, builda, executa os testes e publica a análise estática como artefato `quality-<tag>.txt` |
+
+O relatório de qualidade é publicado mesmo que a análise aponte problemas; o workflow Release Candidate
+só falha se a tag estiver fora de uma branch `release/**` ou se o build ou os testes falharem.
 
 A `develop` é protegida por um ruleset: só recebe mudanças por pull request, com merge commit, e o
 merge fica bloqueado enquanto o check `validacao` não passar.

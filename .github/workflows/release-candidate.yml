@@ -1,0 +1,71 @@
+name: Release Candidate
+
+# Roda quando uma tag de release candidate (rc-X.Y.Z) é enviada ao GitHub.
+# Valida que a tag está em uma branch release/**, builda, executa os testes e publica
+# o relatório da análise estática como artefato quality-<tag>.txt.
+on:
+  push:
+    tags:
+      - "rc-[0-9]+.[0-9]+.[0-9]+"
+
+permissions:
+  contents: read
+
+env:
+  TAG: ${{ github.ref_name }}
+
+jobs:
+  release-candidate:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout da tag com o histórico completo
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Verifica se a tag aponta para um commit de uma branch release/**
+        run: |
+          COMMIT=$(git rev-list -n 1 "$TAG")
+          BRANCHES=$(git branch -r --contains "$COMMIT" --format='%(refname:short)' | grep '^origin/release/' || true)
+          if [ -z "$BRANCHES" ]; then
+            echo "::error::A tag $TAG ($COMMIT) não aponta para um commit de uma branch release/**"
+            exit 1
+          fi
+          echo "Tag $TAG ($COMMIT) presente em:"
+          echo "$BRANCHES"
+
+      - name: Configura o Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Instala as dependências
+        run: npm ci
+
+      # A análise não interrompe o workflow: o relatório é publicado mesmo com problemas apontados.
+      - name: Análise estática de qualidade (Biome)
+        id: qualidade
+        continue-on-error: true
+        run: |
+          {
+            echo "Relatório de qualidade - $TAG"
+            echo "Commit: $(git rev-parse HEAD)"
+            echo "Ferramenta: Biome $(npx biome --version | sed 's/Version: //')"
+            echo
+          } > "quality-$TAG.txt"
+          npm run lint --silent -- --colors=off --max-diagnostics=none 2>&1 | tee -a "quality-$TAG.txt"
+
+      - name: Publica o relatório de qualidade
+        if: always() && steps.qualidade.outcome != 'skipped'
+        uses: actions/upload-artifact@v4
+        with:
+          name: quality-${{ env.TAG }}.txt
+          path: quality-${{ env.TAG }}.txt
+          if-no-files-found: error
+
+      - name: Builda o sistema
+        run: npm run build
+
+      - name: Executa os testes unitários
+        run: npm test

@@ -93,12 +93,18 @@ async function realizarVenda(): Promise<void> {
   await requisitar("POST", "/loja/venda", { itens });
 }
 
+async function reajustarPrecoImportados(): Promise<void> {
+  const taxa = await perguntar("Taxa de reajuste (%): ");
+  await requisitar("PUT", "/loja/produto/reajuste", { taxa: converter(taxa) });
+}
+
 const operacoes: Record<string, () => Promise<void>> = {
   "1": cadastrarProduto,
   "2": consultarEstoque,
   "3": entradaEstoque,
   "4": saidaEstoque,
   "5": realizarVenda,
+  "6": reajustarPrecoImportados,
 };
 
 async function main(): Promise<void> {
@@ -112,6 +118,7 @@ async function main(): Promise<void> {
     console.log("3 - Entrada de Estoque");
     console.log("4 - Saída de Estoque");
     console.log("5 - Venda");
+    console.log("6 - Reajuste de Preço dos Importados");
     console.log("0 - Sair");
 
     const opcao = await perguntar("Opção: ");

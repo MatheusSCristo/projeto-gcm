@@ -21,6 +21,11 @@ export function criarRotas(service: LojaService): Router {
     res.status(201).json(produto);
   });
 
+  rotas.put("/produto/reajuste", (req, res) => {
+    const importados = service.reajustarPrecoImportados(req.body?.taxa);
+    res.status(200).json(importados);
+  });
+
   rotas.get("/produto/:codigo/estoque", (req, res) => {
     const estoque = service.consultarEstoque(codigoDaUrl(req.params.codigo));
     res.status(200).json(estoque);

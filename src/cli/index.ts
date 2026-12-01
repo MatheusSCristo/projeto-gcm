@@ -52,7 +52,12 @@ function caminhoProduto(codigo: string): string {
 async function cadastrarProduto(): Promise<void> {
   const codigo = await perguntar("Código: ");
   const preco = await perguntar("Preço: ");
-  await requisitar("POST", "/loja/produto", { codigo: converter(codigo), preco: converter(preco) });
+  const tipo = await perguntar("Tipo (NORMAL, DESTAQUE ou IMPORTADO; vazio = NORMAL): ");
+  await requisitar("POST", "/loja/produto", {
+    codigo: converter(codigo),
+    preco: converter(preco),
+    tipo: tipo === "" ? undefined : tipo.toUpperCase(),
+  });
 }
 
 async function consultarEstoque(): Promise<void> {

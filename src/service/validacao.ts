@@ -28,7 +28,7 @@ export function exigirTipoProduto(valor: unknown): TipoProduto {
     return "NORMAL";
   }
   if (typeof valor !== "string" || !TIPOS_PRODUTO.includes(valor as TipoProduto)) {
-    throw new DadosInvalidosError(`O campo 'tipo' deve ser ${TIPOS_PRODUTO.join(", ")}`);
+    throw new DadosInvalidosError("O campo 'tipo' deve ser NORMAL, DESTAQUE ou IMPORTADO");
   }
   return valor as TipoProduto;
 }

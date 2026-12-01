@@ -1,6 +1,10 @@
 import { describe, expect, it } from "vitest";
 import { LojaService } from "../src/service/loja-service.js";
-import { ProdutoJaExisteError, ProdutoNaoEncontradoError } from "../src/service/erros.js";
+import {
+  DadosInvalidosError,
+  ProdutoJaExisteError,
+  ProdutoNaoEncontradoError,
+} from "../src/service/erros.js";
 
 function lojaComProduto(codigo: number, preco: number, estoque: number): LojaService {
   const loja = new LojaService();
@@ -15,7 +19,12 @@ describe("Cadastrar Produto", () => {
   it("cria o produto com o código e o preço informados e estoque zero", () => {
     const loja = new LojaService();
 
-    expect(loja.cadastrarProduto(123, 59.9)).toEqual({ codigo: 123, preco: 59.9, estoque: 0 });
+    expect(loja.cadastrarProduto(123, 59.9)).toEqual({
+      codigo: 123,
+      preco: 59.9,
+      estoque: 0,
+      tipo: "NORMAL",
+    });
     expect(loja.consultarEstoque(123)).toEqual({ codigo: 123, estoque: 0 });
   });
 
@@ -23,6 +32,47 @@ describe("Cadastrar Produto", () => {
     const loja = lojaComProduto(123, 59.9, 0);
 
     expect(() => loja.cadastrarProduto(123, 10)).toThrow(ProdutoJaExisteError);
+  });
+
+  it("cadastra produto normal quando o tipo é informado", () => {
+    const loja = new LojaService();
+
+    expect(loja.cadastrarProduto(123, 59.9, "NORMAL")).toEqual({
+      codigo: 123,
+      preco: 59.9,
+      estoque: 0,
+      tipo: "NORMAL",
+    });
+  });
+
+  it("cadastra produto destaque com 10 pontos", () => {
+    const loja = new LojaService();
+
+    expect(loja.cadastrarProduto(123, 59.9, "DESTAQUE")).toEqual({
+      codigo: 123,
+      preco: 59.9,
+      estoque: 0,
+      tipo: "DESTAQUE",
+      pontuacao: 10,
+    });
+  });
+
+  it("cadastra produto importado", () => {
+    const loja = new LojaService();
+
+    expect(loja.cadastrarProduto(123, 200, "IMPORTADO")).toEqual({
+      codigo: 123,
+      preco: 200,
+      estoque: 0,
+      tipo: "IMPORTADO",
+    });
+  });
+
+  it.each(["OUTRO", "destaque", "", 1, null])("rejeita tipo inválido (%j)", (tipo) => {
+    const loja = new LojaService();
+
+    expect(() => loja.cadastrarProduto(123, 59.9, tipo)).toThrow(DadosInvalidosError);
+    expect(() => loja.consultarEstoque(123)).toThrow(ProdutoNaoEncontradoError);
   });
 });
 

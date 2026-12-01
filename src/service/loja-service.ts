@@ -1,7 +1,9 @@
 import type { Produto } from "./produto.js";
 import { ProdutoRepositoryMemoria, type ProdutoRepository } from "./produto-repository.js";
 import { DadosInvalidosError, ProdutoJaExisteError, ProdutoNaoEncontradoError } from "./erros.js";
-import { exigirInteiroPositivo, exigirNumeroPositivo } from "./validacao.js";
+import { exigirInteiroPositivo, exigirNumeroPositivo, exigirTipoProduto } from "./validacao.js";
+
+const PONTUACAO_INICIAL_DESTAQUE = 10;
 
 export interface EstoqueProduto {
   codigo: number;
@@ -29,14 +31,18 @@ export class LojaService {
   constructor(private readonly repositorio: ProdutoRepository = new ProdutoRepositoryMemoria()) {}
 
   /** Cria um produto com o código e o preço informados e estoque zero. */
-  cadastrarProduto(codigo: unknown, preco: unknown): Produto {
+  cadastrarProduto(codigo: unknown, preco: unknown, tipo?: unknown): Produto {
     const cod = exigirInteiroPositivo(codigo, "codigo");
     const valor = exigirNumeroPositivo(preco, "preco");
+    const tipoProduto = exigirTipoProduto(tipo);
     if (this.repositorio.buscar(cod)) {
       throw new ProdutoJaExisteError(cod);
     }
 
-    const produto: Produto = { codigo: cod, preco: valor, estoque: 0 };
+    const produto: Produto = { codigo: cod, preco: valor, estoque: 0, tipo: tipoProduto };
+    if (tipoProduto === "DESTAQUE") {
+      produto.pontuacao = PONTUACAO_INICIAL_DESTAQUE;
+    }
     this.repositorio.salvar(produto);
     return { ...produto };
   }

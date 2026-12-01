@@ -1,6 +1,7 @@
 import type { ErrorRequestHandler } from "express";
 import {
   DadosInvalidosError,
+  EstoqueInsuficienteError,
   ProdutoJaExisteError,
   ProdutoNaoEncontradoError,
 } from "../service/erros.js";
@@ -15,7 +16,7 @@ export const tratadorErros: ErrorRequestHandler = (erro, _req, res, _next) => {
     res.status(404).json({ erro: erro.message });
     return;
   }
-  if (erro instanceof ProdutoJaExisteError) {
+  if (erro instanceof ProdutoJaExisteError || erro instanceof EstoqueInsuficienteError) {
     res.status(409).json({ erro: erro.message });
     return;
   }

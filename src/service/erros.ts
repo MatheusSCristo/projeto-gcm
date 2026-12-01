@@ -14,6 +14,14 @@ export class ProdutoNaoEncontradoError extends Error {
   }
 }
 
+/** A operação deixaria o estoque do produto negativo. */
+export class EstoqueInsuficienteError extends Error {
+  constructor(codigo: number) {
+    super(`Estoque insuficiente para o produto ${codigo}`);
+    this.name = "EstoqueInsuficienteError";
+  }
+}
+
 /** Já existe um produto cadastrado com o código informado. */
 export class ProdutoJaExisteError extends Error {
   constructor(codigo: number) {

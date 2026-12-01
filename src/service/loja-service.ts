@@ -1,6 +1,11 @@
 import type { Produto } from "./produto.js";
 import { ProdutoRepositoryMemoria, type ProdutoRepository } from "./produto-repository.js";
-import { DadosInvalidosError, ProdutoJaExisteError, ProdutoNaoEncontradoError } from "./erros.js";
+import {
+  DadosInvalidosError,
+  EstoqueInsuficienteError,
+  ProdutoJaExisteError,
+  ProdutoNaoEncontradoError,
+} from "./erros.js";
 import { exigirInteiroPositivo, exigirNumeroPositivo, exigirTipoProduto } from "./validacao.js";
 
 const PONTUACAO_INICIAL_DESTAQUE = 10;
@@ -75,7 +80,7 @@ export class LojaService {
 
   /**
    * Subtrai a quantidade informada do estoque do produto (perda, avaria ou ajuste).
-   * A saída maior que o estoque é permitida e deixa o estoque negativo.
+   * A saída maior que o estoque é recusada e nada muda.
    */
   saidaEstoque(codigo: unknown, quantidade: unknown): EstoqueProduto {
     const cod = exigirInteiroPositivo(codigo, "codigo");
@@ -83,6 +88,9 @@ export class LojaService {
     const produto = this.repositorio.buscar(cod);
     if (!produto) {
       throw new ProdutoNaoEncontradoError(cod);
+    }
+    if (qtd > produto.estoque) {
+      throw new EstoqueInsuficienteError(cod);
     }
 
     produto.estoque -= qtd;
@@ -92,7 +100,7 @@ export class LojaService {
 
   /**
    * Dá baixa no estoque de cada item e calcula o total. Atômica: se um item for inválido
-   * (campo inválido ou produto inexistente), nada muda. Assim como na saída, o estoque pode ficar negativo.
+   * (campo inválido, produto inexistente ou estoque insuficiente), nada muda.
    */
   realizarVenda(itens: unknown): ResultadoVenda {
     if (!Array.isArray(itens) || itens.length === 0) {
@@ -121,7 +129,18 @@ export class LojaService {
       return produto;
     });
 
-    // 3. Baixa no estoque e cálculo dos valores (em centavos, para evitar erro de ponto flutuante)
+    // 3. Estoque suficiente para cada produto, somando os itens repetidos (409)
+    const quantidadePorCodigo = new Map<number, number>();
+    for (const { codigo, quantidade } of pedidos) {
+      quantidadePorCodigo.set(codigo, (quantidadePorCodigo.get(codigo) ?? 0) + quantidade);
+    }
+    for (const [i, { codigo }] of pedidos.entries()) {
+      if ((quantidadePorCodigo.get(codigo) ?? 0) > produtos[i].estoque) {
+        throw new EstoqueInsuficienteError(codigo);
+      }
+    }
+
+    // 4. Baixa no estoque e cálculo dos valores (em centavos, para evitar erro de ponto flutuante)
     let totalCentavos = 0;
     const vendidos = pedidos.map(({ codigo, quantidade }, i) => {
       const produto = produtos[i];
@@ -133,12 +152,9 @@ export class LojaService {
       return { codigo, quantidade, subtotal: subtotalCentavos / 100, estoque: produto.estoque };
     });
 
-    const unidadesPorProduto = new Map<Produto, number>();
-    for (const [i, { quantidade }] of pedidos.entries()) {
-      unidadesPorProduto.set(produtos[i], (unidadesPorProduto.get(produtos[i]) ?? 0) + quantidade);
-    }
-    for (const [produto, unidades] of unidadesPorProduto) {
+    for (const produto of new Set(produtos)) {
       if (produto.tipo === "DESTAQUE") {
+        const unidades = quantidadePorCodigo.get(produto.codigo) ?? 0;
         produto.pontuacao = (produto.pontuacao ?? 0) + Math.floor(unidades / UNIDADES_POR_PONTO);
         this.repositorio.salvar(produto);
       }

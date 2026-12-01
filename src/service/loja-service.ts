@@ -6,7 +6,12 @@ import {
   ProdutoJaExisteError,
   ProdutoNaoEncontradoError,
 } from "./erros.js";
-import { exigirInteiroPositivo, exigirNumeroPositivo, exigirTipoProduto } from "./validacao.js";
+import {
+  exigirInteiroPositivo,
+  exigirNumeroPositivo,
+  exigirTaxaReajuste,
+  exigirTipoProduto,
+} from "./validacao.js";
 
 const PONTUACAO_INICIAL_DESTAQUE = 10;
 const UNIDADES_POR_PONTO = 10;
@@ -161,6 +166,17 @@ export class LojaService {
     }
 
     return { total: totalCentavos / 100, itens: vendidos };
+  }
+
+  reajustarPrecoImportados(taxa: unknown): Produto[] {
+    const percentual = exigirTaxaReajuste(taxa);
+    const importados = this.repositorio.listar().filter((produto) => produto.tipo === "IMPORTADO");
+
+    return importados.map((produto) => {
+      produto.preco = Math.round(emCentavos(produto.preco) * (1 + percentual / 100)) / 100;
+      this.repositorio.salvar(produto);
+      return { ...produto };
+    });
   }
 }
 

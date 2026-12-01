@@ -279,3 +279,78 @@ describe("Pontuação do produto destaque", () => {
     expect(repositorio.buscar(123)?.pontuacao).toBe(10);
   });
 });
+
+describe("Reajuste de preço dos importados", () => {
+  function lojaComTiposDiferentes(): LojaService {
+    const loja = new LojaService();
+    loja.cadastrarProduto(1, 200, "IMPORTADO");
+    loja.cadastrarProduto(2, 100, "NORMAL");
+    loja.cadastrarProduto(3, 59.9, "DESTAQUE");
+    loja.cadastrarProduto(4, 19.99, "IMPORTADO");
+    return loja;
+  }
+
+  it("aplica a taxa no preço dos importados", () => {
+    const loja = lojaComTiposDiferentes();
+
+    const reajustados = loja.reajustarPrecoImportados(10.5);
+
+    expect(reajustados).toEqual([
+      { codigo: 1, preco: 221, estoque: 0, tipo: "IMPORTADO" },
+      { codigo: 4, preco: 22.09, estoque: 0, tipo: "IMPORTADO" },
+    ]);
+  });
+
+  it("não altera o preço dos produtos normais e destaque", () => {
+    const repositorio = new ProdutoRepositoryMemoria();
+    const loja = new LojaService(repositorio);
+    loja.cadastrarProduto(1, 200, "IMPORTADO");
+    loja.cadastrarProduto(2, 100, "NORMAL");
+    loja.cadastrarProduto(3, 59.9, "DESTAQUE");
+
+    loja.reajustarPrecoImportados(10.5);
+
+    expect(repositorio.buscar(1)?.preco).toBe(221);
+    expect(repositorio.buscar(2)?.preco).toBe(100);
+    expect(repositorio.buscar(3)?.preco).toBe(59.9);
+  });
+
+  it("arredonda o novo preço para centavos", () => {
+    const loja = new LojaService();
+    loja.cadastrarProduto(1, 19.99, "IMPORTADO");
+    loja.cadastrarProduto(2, 33.33, "IMPORTADO");
+
+    const reajustados = loja.reajustarPrecoImportados(3.3);
+
+    expect(reajustados.map((produto) => produto.preco)).toEqual([20.65, 34.43]);
+  });
+
+  it("acumula reajustes seguidos", () => {
+    const loja = new LojaService();
+    loja.cadastrarProduto(1, 200, "IMPORTADO");
+
+    loja.reajustarPrecoImportados(10);
+    const reajustados = loja.reajustarPrecoImportados(10);
+
+    expect(reajustados[0].preco).toBe(242);
+  });
+
+  it("retorna lista vazia quando não há importados", () => {
+    const loja = new LojaService();
+    loja.cadastrarProduto(2, 100, "NORMAL");
+
+    expect(loja.reajustarPrecoImportados(10)).toEqual([]);
+  });
+
+  it.each([undefined, null, "10", "abc", Number.NaN, -100])(
+    "rejeita taxa inválida (%j) sem alterar preços",
+    (taxa) => {
+      const repositorio = new ProdutoRepositoryMemoria();
+      const loja = new LojaService(repositorio);
+      loja.cadastrarProduto(1, 200, "IMPORTADO");
+
+      expect(() => loja.reajustarPrecoImportados(taxa)).toThrow(DadosInvalidosError);
+      expect(repositorio.buscar(1)?.preco).toBe(200);
+    },
+  );
+});

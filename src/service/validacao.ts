@@ -32,3 +32,13 @@ export function exigirTipoProduto(valor: unknown): TipoProduto {
   }
   return valor as TipoProduto;
 }
+
+export function exigirTaxaReajuste(valor: unknown): number {
+  if (typeof valor !== "number" || !Number.isFinite(valor)) {
+    throw new DadosInvalidosError("O campo 'taxa' deve ser um número");
+  }
+  if (valor <= -100) {
+    throw new DadosInvalidosError("O campo 'taxa' deve ser maior que -100");
+  }
+  return valor;
+}

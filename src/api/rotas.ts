@@ -17,7 +17,7 @@ export function criarRotas(service: LojaService): Router {
   const rotas = Router();
 
   rotas.post("/produto", (req, res) => {
-    const produto = service.cadastrarProduto(req.body?.codigo, req.body?.preco);
+    const produto = service.cadastrarProduto(req.body?.codigo, req.body?.preco, req.body?.tipo);
     res.status(201).json(produto);
   });
 

@@ -1,4 +1,5 @@
 import { DadosInvalidosError } from "./erros.js";
+import { TIPOS_PRODUTO, type TipoProduto } from "./produto.js";
 
 /** Garante que o valor é um inteiro maior que zero (ex.: código, quantidade). */
 export function exigirInteiroPositivo(valor: unknown, campo: string): number {
@@ -20,4 +21,14 @@ export function exigirNumeroPositivo(valor: unknown, campo: string): number {
     throw new DadosInvalidosError(`O campo '${campo}' deve ser maior que zero`);
   }
   return valor;
+}
+
+export function exigirTipoProduto(valor: unknown): TipoProduto {
+  if (valor === undefined) {
+    return "NORMAL";
+  }
+  if (typeof valor !== "string" || !TIPOS_PRODUTO.includes(valor as TipoProduto)) {
+    throw new DadosInvalidosError("O campo 'tipo' deve ser NORMAL, DESTAQUE ou IMPORTADO");
+  }
+  return valor as TipoProduto;
 }

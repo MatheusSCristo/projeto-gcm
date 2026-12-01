@@ -4,6 +4,7 @@ import { DadosInvalidosError, ProdutoJaExisteError, ProdutoNaoEncontradoError } 
 import { exigirInteiroPositivo, exigirNumeroPositivo, exigirTipoProduto } from "./validacao.js";
 
 const PONTUACAO_INICIAL_DESTAQUE = 10;
+const UNIDADES_POR_PONTO = 10;
 
 export interface EstoqueProduto {
   codigo: number;
@@ -131,6 +132,17 @@ export class LojaService {
       totalCentavos += subtotalCentavos;
       return { codigo, quantidade, subtotal: subtotalCentavos / 100, estoque: produto.estoque };
     });
+
+    const unidadesPorProduto = new Map<Produto, number>();
+    for (const [i, { quantidade }] of pedidos.entries()) {
+      unidadesPorProduto.set(produtos[i], (unidadesPorProduto.get(produtos[i]) ?? 0) + quantidade);
+    }
+    for (const [produto, unidades] of unidadesPorProduto) {
+      if (produto.tipo === "DESTAQUE") {
+        produto.pontuacao = (produto.pontuacao ?? 0) + Math.floor(unidades / UNIDADES_POR_PONTO);
+        this.repositorio.salvar(produto);
+      }
+    }
 
     return { total: totalCentavos / 100, itens: vendidos };
   }

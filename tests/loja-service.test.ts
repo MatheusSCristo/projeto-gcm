@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { LojaService } from "../src/service/loja-service.js";
+import { ProdutoRepositoryMemoria } from "../src/service/produto-repository.js";
 import {
   DadosInvalidosError,
   ProdutoJaExisteError,
@@ -163,5 +164,67 @@ describe("Venda", () => {
     ).toThrow(ProdutoNaoEncontradoError);
     expect(loja.consultarEstoque(123).estoque).toBe(15);
     expect(loja.consultarEstoque(456).estoque).toBe(8);
+  });
+});
+
+describe("Pontuação do produto destaque", () => {
+  function lojaComDestaque() {
+    const repositorio = new ProdutoRepositoryMemoria();
+    const loja = new LojaService(repositorio);
+    loja.cadastrarProduto(123, 59.9, "DESTAQUE");
+    loja.entradaEstoque(123, 100);
+    loja.cadastrarProduto(456, 69.9);
+    loja.entradaEstoque(456, 100);
+    return { loja, repositorio };
+  }
+
+  it("ganha 1 ponto a cada 10 unidades vendidas", () => {
+    const { loja, repositorio } = lojaComDestaque();
+
+    loja.realizarVenda([{ codigo: 123, quantidade: 54 }]);
+
+    expect(repositorio.buscar(123)?.pontuacao).toBe(15);
+  });
+
+  it("não ganha ponto com menos de 10 unidades", () => {
+    const { loja, repositorio } = lojaComDestaque();
+
+    loja.realizarVenda([{ codigo: 123, quantidade: 9 }]);
+
+    expect(repositorio.buscar(123)?.pontuacao).toBe(10);
+  });
+
+  it("soma as unidades do mesmo produto na venda", () => {
+    const { loja, repositorio } = lojaComDestaque();
+
+    loja.realizarVenda([
+      { codigo: 123, quantidade: 6 },
+      { codigo: 456, quantidade: 20 },
+      { codigo: 123, quantidade: 5 },
+    ]);
+
+    expect(repositorio.buscar(123)?.pontuacao).toBe(11);
+    expect(repositorio.buscar(456)?.pontuacao).toBeUndefined();
+  });
+
+  it("acumula a pontuação entre vendas", () => {
+    const { loja, repositorio } = lojaComDestaque();
+
+    loja.realizarVenda([{ codigo: 123, quantidade: 20 }]);
+    loja.realizarVenda([{ codigo: 123, quantidade: 30 }]);
+
+    expect(repositorio.buscar(123)?.pontuacao).toBe(15);
+  });
+
+  it("não muda a pontuação quando a venda falha", () => {
+    const { loja, repositorio } = lojaComDestaque();
+
+    expect(() =>
+      loja.realizarVenda([
+        { codigo: 123, quantidade: 50 },
+        { codigo: 999, quantidade: 1 },
+      ]),
+    ).toThrow(ProdutoNaoEncontradoError);
+    expect(repositorio.buscar(123)?.pontuacao).toBe(10);
   });
 });

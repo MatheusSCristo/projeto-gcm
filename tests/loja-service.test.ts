@@ -44,6 +44,50 @@ describe("Consultar Estoque", () => {
   });
 });
 
+describe("Valores inválidos", () => {
+  it("aceita preço zero no cadastro", () => {
+    const loja = new LojaService();
+
+    expect(loja.cadastrarProduto(123, 0)).toMatchObject({ codigo: 123, preco: 0, estoque: 0 });
+  });
+
+  it("recusa preço negativo no cadastro, sem criar o produto", () => {
+    const loja = new LojaService();
+
+    expect(() => loja.cadastrarProduto(123, -0.01)).toThrow("O campo 'preco' não pode ser negativo");
+    expect(() => loja.consultarEstoque(123)).toThrow(ProdutoNaoEncontradoError);
+  });
+
+  it.each([0, -5])("recusa entrada de estoque com quantidade %i, sem alterar o estoque", (quantidade) => {
+    const loja = lojaComProduto(123, 59.9, 10);
+
+    expect(() => loja.entradaEstoque(123, quantidade)).toThrow("O campo 'quantidade' deve ser maior que zero");
+    expect(loja.consultarEstoque(123).estoque).toBe(10);
+  });
+
+  it.each([0, -5])("recusa saída de estoque com quantidade %i, sem alterar o estoque", (quantidade) => {
+    const loja = lojaComProduto(123, 59.9, 10);
+
+    expect(() => loja.saidaEstoque(123, quantidade)).toThrow("O campo 'quantidade' deve ser maior que zero");
+    expect(loja.consultarEstoque(123).estoque).toBe(10);
+  });
+
+  it.each([0, -5])("recusa venda com quantidade %i em um item, sem alterar nenhum estoque", (quantidade) => {
+    const loja = lojaComProduto(123, 59.9, 10);
+    loja.cadastrarProduto(456, 69.9);
+    loja.entradaEstoque(456, 8);
+
+    expect(() =>
+      loja.realizarVenda([
+        { codigo: 123, quantidade: 2 },
+        { codigo: 456, quantidade },
+      ]),
+    ).toThrow("O campo 'itens[1].quantidade' deve ser maior que zero");
+    expect(loja.consultarEstoque(123).estoque).toBe(10);
+    expect(loja.consultarEstoque(456).estoque).toBe(8);
+  });
+});
+
 describe("Entrada de Estoque", () => {
   it("acrescenta a quantidade ao estoque", () => {
     const loja = lojaComProduto(123, 59.9, 15);

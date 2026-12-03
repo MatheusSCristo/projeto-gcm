@@ -12,13 +12,13 @@ export function exigirInteiroPositivo(valor: unknown, campo: string): number {
   return valor;
 }
 
-/** Garante que o valor é um número finito maior que zero (ex.: preço). */
+/** Garante que o valor é um número finito e não negativo (ex.: preço, que pode ser zero). */
 export function exigirNumeroPositivo(valor: unknown, campo: string): number {
   if (typeof valor !== "number" || !Number.isFinite(valor)) {
     throw new DadosInvalidosError(`O campo '${campo}' deve ser um número`);
   }
-  if (valor <= 0) {
-    throw new DadosInvalidosError(`O campo '${campo}' deve ser maior que zero`);
+  if (valor < 0) {
+    throw new DadosInvalidosError(`O campo '${campo}' não pode ser negativo`);
   }
   return valor;
 }

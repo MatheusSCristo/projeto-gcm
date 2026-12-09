@@ -1,0 +1,80 @@
+name: Validação de Produção
+
+# Roda em todo pull request para a main. Só aceita PRs de branches release/* e hotfix/*.
+# Builda, executa os testes unitários, sobe a API num container Docker e executa os testes
+# de API contra ele. Qualquer falha reprova o PR (check obrigatório na regra da main).
+on:
+  pull_request:
+    types: [opened, synchronize, reopened]
+    branches:
+      - main
+
+permissions:
+  contents: read
+
+jobs:
+  validacao-producao:
+    runs-on: ubuntu-latest
+    env:
+      BRANCH_ORIGEM: ${{ github.head_ref }}
+      IMAGEM: loja-gcm:${{ github.sha }}
+      API_URL: http://localhost:3000
+    steps:
+      - name: Verifica a branch de origem (release/* ou hotfix/*)
+        run: |
+          case "$BRANCH_ORIGEM" in
+            release/* | hotfix/*)
+              echo "Branch de origem: $BRANCH_ORIGEM"
+              ;;
+            *)
+              echo "::error::Só branches release/* ou hotfix/* podem abrir PR para a main (origem: $BRANCH_ORIGEM)"
+              exit 1
+              ;;
+          esac
+
+      - name: Checkout do resultado do merge com a main
+        uses: actions/checkout@v4
+
+      - name: Configura o Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Instala as dependências
+        run: npm ci
+
+      - name: Builda o sistema
+        run: npm run build
+
+      - name: Executa os testes unitários
+        run: npm test
+
+      - name: Gera a imagem Docker
+        run: docker build -t "$IMAGEM" .
+
+      - name: Sobe o container da API
+        run: docker run -d --name loja-api -p 3000:3000 "$IMAGEM"
+
+      - name: Espera a API responder
+        run: |
+          for i in $(seq 1 30); do
+            if curl -s -o /dev/null "$API_URL/loja/produto/1/estoque"; then
+              echo "API no ar depois de $i tentativa(s)"
+              exit 0
+            fi
+            sleep 1
+          done
+          echo "::error::A API não respondeu em 30 segundos"
+          exit 1
+
+      - name: Executa os testes de API contra o container
+        run: npm run test:api
+
+      - name: Mostra os logs do container
+        if: failure()
+        run: docker logs loja-api || true
+
+      - name: Remove o container
+        if: always()
+        run: docker rm -f loja-api || true

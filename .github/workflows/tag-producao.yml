@@ -1,0 +1,70 @@
+name: Tag de Produção
+
+# Roda quando um pull request para a main é aceito (merge) e marca a nova versão em produção
+# com a tag rel-X.Y.Z, a partir da última tag rel-* (comparação numérica):
+#   release/* -> rel-X.(Y+1).0
+#   hotfix/*  -> rel-X.Y.(Z+1)
+#   sem nenhuma tag rel-* ainda -> rel-1.0.0
+on:
+  pull_request:
+    types: [closed]
+    branches:
+      - main
+
+permissions:
+  contents: write
+
+jobs:
+  tag-producao:
+    if: github.event.pull_request.merged == true
+    runs-on: ubuntu-latest
+    env:
+      BRANCH_ORIGEM: ${{ github.head_ref }}
+      COMMIT: ${{ github.event.pull_request.merge_commit_sha }}
+    steps:
+      - name: Checkout do commit de merge com as tags
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.merge_commit_sha }}
+          fetch-depth: 0
+
+      - name: Calcula a próxima tag
+        id: versao
+        run: |
+          case "$BRANCH_ORIGEM" in
+            release/*) TIPO=release ;;
+            hotfix/*) TIPO=hotfix ;;
+            *)
+              echo "::error::Branch de origem $BRANCH_ORIGEM não é release/* nem hotfix/*"
+              exit 1
+              ;;
+          esac
+
+          ULTIMA=$(git tag --list 'rel-*' | grep -E '^rel-[0-9]+\.[0-9]+\.[0-9]+$' | sort -V | tail -n 1 || true)
+          if [ -z "$ULTIMA" ]; then
+            TAG="rel-1.0.0"
+          else
+            IFS=. read -r X Y Z <<< "${ULTIMA#rel-}"
+            if [ "$TIPO" = release ]; then
+              TAG="rel-$X.$((Y + 1)).0"
+            else
+              TAG="rel-$X.$Y.$((Z + 1))"
+            fi
+          fi
+
+          if git rev-parse -q --verify "refs/tags/$TAG" > /dev/null; then
+            echo "::error::A tag $TAG já existe"
+            exit 1
+          fi
+
+          echo "Última tag: ${ULTIMA:-nenhuma} | branch: $BRANCH_ORIGEM | nova tag: $TAG"
+          echo "tag=$TAG" >> "$GITHUB_OUTPUT"
+
+      - name: Cria e publica a tag
+        env:
+          TAG: ${{ steps.versao.outputs.tag }}
+        run: |
+          git tag "$TAG" "$COMMIT"
+          git push origin "refs/tags/$TAG"
+          echo "Tag $TAG criada no commit $COMMIT"
+          echo "Tag **$TAG** criada no commit \`$COMMIT\` (branch $BRANCH_ORIGEM)" >> "$GITHUB_STEP_SUMMARY"

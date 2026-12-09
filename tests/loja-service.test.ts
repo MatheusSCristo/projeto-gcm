@@ -204,6 +204,18 @@ describe("Venda", () => {
     expect(loja.consultarEstoque(123).estoque).toBe(5);
   });
 
+  it("recusa venda com dois itens de 5 do mesmo produto quando o estoque é 8", () => {
+    const loja = lojaComProduto(123, 59.9, 8);
+
+    expect(() =>
+      loja.realizarVenda([
+        { codigo: 123, quantidade: 5 },
+        { codigo: 123, quantidade: 5 },
+      ]),
+    ).toThrow(new EstoqueInsuficienteError(123));
+    expect(loja.consultarEstoque(123).estoque).toBe(8);
+  });
+
   it("permite vender todo o estoque, zerando o estoque", () => {
     const loja = lojaComProduto(123, 59.9, 5);
 

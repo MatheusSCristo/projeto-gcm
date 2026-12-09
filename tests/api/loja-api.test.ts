@@ -163,6 +163,20 @@ describe("POST /loja/venda", () => {
     expect(await estoqueDe(bone)).toBe(4);
   });
 
+  it("recusa venda com o mesmo produto repetido acima do estoque com 409", async () => {
+    const codigo = await cadastrarProduto(59.9, 8);
+    const resposta = await requisitar("POST", "/venda", {
+      itens: [
+        { codigo, quantidade: 5 },
+        { codigo, quantidade: 5 },
+      ],
+    });
+
+    expect(resposta.status).toBe(409);
+    expect(resposta.corpo).toEqual({ erro: `Estoque insuficiente para o produto ${codigo}` });
+    expect(await estoqueDe(codigo)).toBe(8);
+  });
+
   it("recusa venda de produto inexistente com 404", async () => {
     const resposta = await requisitar("POST", "/venda", {
       itens: [{ codigo: novoCodigo(), quantidade: 1 }],

@@ -84,10 +84,10 @@ describe("GET /loja/produto/{codigo}/estoque", () => {
     expect(resposta.status).toBe(404);
   });
 
-  it("recusa código que não é número inteiro", async () => {
+  it("recusa código que não é número inteiro com 400", async () => {
     const resposta = await requisitar("GET", "/produto/abc/estoque");
 
-    expect(resposta.status).toBe(404);
+    expect(resposta.status).toBe(400);
   });
 });
 

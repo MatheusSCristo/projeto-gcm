@@ -83,6 +83,12 @@ describe("GET /loja/produto/{codigo}/estoque", () => {
 
     expect(resposta.status).toBe(404);
   });
+
+  it("recusa código que não é número inteiro", async () => {
+    const resposta = await requisitar("GET", "/produto/abc/estoque");
+
+    expect(resposta.status).toBe(404);
+  });
 });
 
 describe("PUT /loja/produto/{codigo}/entrada", () => {

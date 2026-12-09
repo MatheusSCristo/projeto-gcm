@@ -1,6 +1,6 @@
 {
   "name": "projeto-gcm",
-  "version": "1.0.0-rc.2",
+  "version": "1.0.0",
   "private": true,
   "description": "Controle de produtos e estoque de uma loja virtual (DIM0517 - Gerência de Configuração e Mudanças)",
   "type": "module",
@@ -14,6 +14,7 @@
     "build": "tsc",
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
+    "test:api": "vitest run --config vitest.api.config.ts",
     "lint": "biome lint"
   },
   "dependencies": {

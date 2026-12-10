@@ -53,10 +53,12 @@ async function cadastrarProduto(): Promise<void> {
   const codigo = await perguntar("Código: ");
   const preco = await perguntar("Preço: ");
   const tipo = await perguntar("Tipo (NORMAL, DESTAQUE ou IMPORTADO; vazio = NORMAL): ");
+  const estoque = await perguntar("Estoque inicial (vazio = 0): ");
   await requisitar("POST", "/loja/produto", {
     codigo: converter(codigo),
     preco: converter(preco),
     tipo: tipo === "" ? undefined : tipo.toUpperCase(),
+    estoque: converter(estoque),
   });
 }
 

@@ -42,3 +42,16 @@ export function exigirTaxaReajuste(valor: unknown): number {
   }
   return valor;
 }
+
+export function exigirEstoqueInicial(valor: unknown): number {
+  if (valor === undefined) {
+    return 0;
+  }
+  if (typeof valor !== "number" || !Number.isInteger(valor)) {
+    throw new DadosInvalidosError("O campo 'estoque' deve ser um número inteiro");
+  }
+  if (valor < 0) {
+    throw new DadosInvalidosError("O campo 'estoque' não pode ser negativo");
+  }
+  return valor;
+}

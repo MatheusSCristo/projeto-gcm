@@ -410,3 +410,43 @@ describe("Reajuste de preço dos importados", () => {
     },
   );
 });
+
+describe("Estoque inicial no cadastro", () => {
+  it("cadastra o produto com o estoque informado", () => {
+    const loja = new LojaService();
+
+    expect(loja.cadastrarProduto(123, 59.9, undefined, 20)).toEqual({
+      codigo: 123,
+      preco: 59.9,
+      estoque: 20,
+      tipo: "NORMAL",
+    });
+    expect(loja.consultarEstoque(123)).toEqual({ codigo: 123, estoque: 20 });
+  });
+
+  it("começa com estoque zero quando o campo não é informado", () => {
+    const loja = new LojaService();
+
+    expect(loja.cadastrarProduto(123, 59.9, "DESTAQUE").estoque).toBe(0);
+  });
+
+  it("aceita estoque inicial zero", () => {
+    const loja = new LojaService();
+
+    expect(loja.cadastrarProduto(123, 59.9, "IMPORTADO", 0).estoque).toBe(0);
+  });
+
+  it.each([-1, 2.5, "20", null])("recusa estoque inicial inválido (%j), sem criar o produto", (estoque) => {
+    const loja = new LojaService();
+
+    expect(() => loja.cadastrarProduto(123, 59.9, undefined, estoque)).toThrow(DadosInvalidosError);
+    expect(() => loja.consultarEstoque(123)).toThrow(ProdutoNaoEncontradoError);
+  });
+
+  it("permite vender o estoque inicial sem entrada antes", () => {
+    const loja = new LojaService();
+    loja.cadastrarProduto(123, 10, undefined, 5);
+
+    expect(loja.realizarVenda([{ codigo: 123, quantidade: 5 }]).itens[0].estoque).toBe(0);
+  });
+});

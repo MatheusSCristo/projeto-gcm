@@ -51,7 +51,24 @@ describe("POST /loja/produto", () => {
     const resposta = await requisitar("POST", "/produto", { codigo, preco: 19.9 });
 
     expect(resposta.status).toBe(201);
-    expect(resposta.corpo).toEqual({ codigo, preco: 19.9, estoque: 0 });
+    expect(resposta.corpo).toEqual({ codigo, preco: 19.9, estoque: 0, tipo: "NORMAL" });
+  });
+
+  it("cadastra o produto com o estoque inicial informado", async () => {
+    const codigo = novoCodigo();
+    const resposta = await requisitar("POST", "/produto", { codigo, preco: 19.9, estoque: 20 });
+
+    expect(resposta.status).toBe(201);
+    expect(resposta.corpo).toEqual({ codigo, preco: 19.9, estoque: 20, tipo: "NORMAL" });
+    expect(await estoqueDe(codigo)).toBe(20);
+  });
+
+  it.each([-1, 2.5])("recusa estoque inicial %j com 400 sem cadastrar o produto", async (estoque) => {
+    const codigo = novoCodigo();
+    const resposta = await requisitar("POST", "/produto", { codigo, preco: 19.9, estoque });
+
+    expect(resposta.status).toBe(400);
+    expect((await requisitar("GET", `/produto/${codigo}/estoque`)).status).toBe(404);
   });
 
   it("recusa preço negativo com 400", async () => {
@@ -192,5 +209,33 @@ describe("Rotas", () => {
 
     expect(resposta.status).toBe(404);
     expect(resposta.corpo).toEqual({ erro: "Rota não encontrada" });
+  });
+});
+
+describe("PUT /loja/produto/reajuste", () => {
+  it("reajusta só o preço dos produtos importados", async () => {
+    const importado = novoCodigo();
+    const normal = novoCodigo();
+    await requisitar("POST", "/produto", { codigo: importado, preco: 200, tipo: "IMPORTADO" });
+    await requisitar("POST", "/produto", { codigo: normal, preco: 100 });
+
+    const resposta = await requisitar("PUT", "/produto/reajuste", { taxa: 10.5 });
+
+    expect(resposta.status).toBe(200);
+    expect(resposta.corpo).toContainEqual({
+      codigo: importado,
+      preco: 221,
+      estoque: 0,
+      tipo: "IMPORTADO",
+    });
+    for (const produto of resposta.corpo) {
+      expect(produto.tipo).toBe("IMPORTADO");
+    }
+  });
+
+  it.each([{}, { taxa: "abc" }])("recusa taxa inválida (%j) com 400", async (corpo) => {
+    const resposta = await requisitar("PUT", "/produto/reajuste", corpo);
+
+    expect(resposta.status).toBe(400);
   });
 });

@@ -7,6 +7,7 @@ import {
   ProdutoNaoEncontradoError,
 } from "./erros.js";
 import {
+  exigirEstoqueInicial,
   exigirInteiroPositivo,
   exigirNumeroPositivo,
   exigirTaxaReajuste,
@@ -42,15 +43,21 @@ export class LojaService {
   constructor(private readonly repositorio: ProdutoRepository = new ProdutoRepositoryMemoria()) {}
 
   /** Cria um produto com o código e o preço informados e estoque zero. */
-  cadastrarProduto(codigo: unknown, preco: unknown, tipo?: unknown): Produto {
+  cadastrarProduto(codigo: unknown, preco: unknown, tipo?: unknown, estoque?: unknown): Produto {
     const cod = exigirInteiroPositivo(codigo, "codigo");
     const valor = exigirNumeroPositivo(preco, "preco");
     const tipoProduto = exigirTipoProduto(tipo);
+    const estoqueInicial = exigirEstoqueInicial(estoque);
     if (this.repositorio.buscar(cod)) {
       throw new ProdutoJaExisteError(cod);
     }
 
-    const produto: Produto = { codigo: cod, preco: valor, estoque: 0, tipo: tipoProduto };
+    const produto: Produto = {
+      codigo: cod,
+      preco: valor,
+      estoque: estoqueInicial,
+      tipo: tipoProduto,
+    };
     if (tipoProduto === "DESTAQUE") {
       produto.pontuacao = PONTUACAO_INICIAL_DESTAQUE;
     }
